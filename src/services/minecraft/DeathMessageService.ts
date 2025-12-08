@@ -24,12 +24,13 @@ export class DeathMessageService {
 
             // Process the death message
             const correctedMessage = processMinecraftMessage(packet.message, packet.parameters);
-            const content = `[In Game] ${playername}: ${correctedMessage}`;
 
             // Create and send embed
-            const embed = new EmbedBuilder().setColor("#FF0000").setTitle("Death Message").setDescription(content).setAuthor({ name: "‎", iconURL: "https://i.imgur.com/your-logo.png" });
-
-            channel.send({ embeds: [embed] }).catch((error) => {
+            const embed = new EmbedBuilder().setColor("#FF0000").setTitle("Death Message").setDescription(correctedMessage).setAuthor({ name: "‎", iconURL: "https://i.imgur.com/your-logo.png" });
+            if (!channel.isSendable()) {
+                throw new Error("Channel is not sendable");
+            }
+            channel.send({ embeds: [embed] }).catch((error: any) => {
                 logger.error(`Failed to send death message: ${error.message}`);
             });
         } catch (error) {

@@ -4,6 +4,7 @@ import { ConfigTemplate } from "../core/config/types.js";
 import { handleDisconnection } from "./message_handler.js";
 import { decodeTTX, processMinecraftMessage } from "./text_corrections.js";
 import { isTTXEncoded } from "../translation/translation.js";
+import { logger } from "../core/logging/logger.js";
 
 /**
  * Creates and configures a Minecraft client based on the provided configuration
@@ -30,7 +31,7 @@ export function setupMinecraftClient(config: ConfigTemplate, programName: string
               profilesFolder: "authentication_tokens",
           };
 
-    console.log(config.isRealm ? "Connecting to a realm" : "Connecting to a server");
+    logger.info(config.isRealm ? "Connecting to a realm" : "Connecting to a server");
 
     // Create the client with the configured options
     const bot = createClient(options);
@@ -55,45 +56,109 @@ export function setupClientEventHandlers(bot: BedrockClient, channelId: TextBase
 
     // Set up event handlers
     bot.on("spawn", () => {
-        console.log(`Bedrock bot logged in as ${username}`);
+        logger.info(`Bedrock bot logged in as ${username}`);
         if (anticheatChannelId) {
-            anticheatChannelId.send(`[${programName}]: Client is logged in.`);
+            (anticheatChannelId as any).send(`[${programName}]: Client is logged in.`);
         }
     });
 
-    bot.on("start_game", (packet) => {
+    bot.on("start_game", (packet: any) => {
         globals.clientGamemode = packet.player_gamemode.toString();
     });
 
     bot.on("login", () => {
-        console.log("Client has been authenticated by the server.");
+        logger.info("Client has been authenticated by the server.");
     });
 
     bot.on("join", () => {
-        console.log("The client is ready to receive game packets.");
+        logger.info("The client is ready to receive game packets.");
     });
 
     bot.on("close", () => {
-        console.log("The server has closed the connection.");
+        logger.info("The server has closed the connection.");
         if (anticheatChannelId) {
             handleDisconnection(anticheatChannelId, programName);
         }
     });
 
+    async function handleDifficultyCommand(line: string, playerName: string): Promise<boolean> {
+        logger.info(`Handling difficulty command: ${line}`);
+        const DIFF_RE = /\.difficulty\s+(?<level>p(?:eaceful)?|e(?:asy)?|n(?:ormal)?|h(?:ard)?)(?:$|\s)/i;
+        const m = DIFF_RE.exec(line);
+        if (!m || !m.groups) return false;
+
+        const difficulties: { [key: string]: string } = { p: "peaceful", e: "easy", n: "normal", h: "hard" };
+        const key = m.groups.level[0].toLowerCase();
+        const diffLevel = difficulties[key];
+
+        if (!diffLevel) {
+            logger.error(`Invalid difficulty level: ${m.groups.level[0]}`);
+            return false;
+        }
+
+        const { exec } = await import("child_process");
+        exec(`pm2 send 1 "difficulty ${diffLevel}"`, (error) => {
+            if (error) {
+                logger.error(`Error executing difficulty command: ${error}`);
+                return;
+            }
+            logger.info(`Successfully changed difficulty to ${diffLevel}`);
+            bot.queue("text", {
+                type: "chat",
+                needs_translation: false,
+                source_name: username,
+                xuid: "",
+                platform_chat_id: "",
+                message: `${playerName} changed the difficulty to ${diffLevel}`,
+                filtered_message: "",
+            });
+        });
+        return true;
+    }
+
     // Handle text messages from Minecraft
-    bot.on("text", (packet) => {
+    bot.on("text", async (packet: any) => {
         // Skip if there's no channel to send to
         if (!channelId) {
-            console.log("Channel not found.");
+            logger.info("Channel not found.");
             return;
         }
 
         const message = packet.message;
         const sender = packet.source_name || "Unknown";
+
+        logger.info(`<bot.on("text")> Message: ${message} Source: ${packet.source_name} `);
+
+        // Debug: log all properties of the packet
+        try {
+            logger.info(`<bot.on("text")> Packet: ${JSON.stringify(packet)}`);
+        } catch (e) {
+            // Serialization failed, log the packet as a string
+            logger.info(`<bot.on("text")> Error decoding packet: ${e}`);
+            // Individually log each property of the packet
+            for (const [key, value] of Object.entries(packet)) {
+                try {
+                    logger.info(`<bot.on("text")> ${key}: ${value}`);
+                } catch (e) {
+                    logger.info(`<bot.on("text")> Error logging packet property: ${e}`);
+                }
+            }
+        }
+
         const params = packet.parameters || [];
+
+        // Skip system messages that are handled by PacketListenerService
+        if (message.startsWith("death.") || message.startsWith("multiplayer.") || message.includes("§e.player.joined") || message.includes("§e.player.left") || (message.includes("OOF!") && message.includes("died in"))) {
+            return;
+        }
 
         // Skip messages that originated from Discord (sent by the bot using /say)
         if (message.match(/\[(?:§[0-9a-lr])*Discord(?:§[0-9a-lr])*\]/)) {
+            return;
+        }
+
+        // Skip if the message is from the bot itself
+        if (packet.source_name === username) {
             return;
         }
 
@@ -131,8 +196,11 @@ export function setupClientEventHandlers(bot: BedrockClient, channelId: TextBase
             messageContent = decodeTTX(messageContent);
         }
 
-        // Send message to Discord
-        const discordMessage = `**${playerName}**: ${messageContent}`;
-        channelId.send(discordMessage).catch(console.error);
+        // Check for difficulty command
+        await handleDifficultyCommand(messageContent, playerName);
+
+        // Format the message based on whether it's a system message or player message
+        const discordMessage = playerName ? `**${playerName}**: ${messageContent}` : messageContent;
+        (channelId as any).send(discordMessage).catch(logger.error);
     });
 }

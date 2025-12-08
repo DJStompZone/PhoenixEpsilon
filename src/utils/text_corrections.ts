@@ -174,13 +174,16 @@ function formatParameterizedMessage(template: string, params: string[]): string 
  * @returns The corrected message
  */
 export function autoCorrect(message: string, params: string[] = []): string {
+    logger.info(`<text_corrections::autoCorrect> Message: ${message} Params: ${params}`);
+
     if (!message) return message;
 
-    let correctedMessage = message;
+    // Handle special Minecraft formatting codes (§) first
+    let correctedMessage = message.replace(/§[0-9a-fklmnor]/g, "").trim();
 
     // Direct key check first (exact match for message keys)
-    if (correction[message] !== undefined) {
-        const value = correction[message];
+    if (correction[correctedMessage] !== undefined) {
+        const value = correction[correctedMessage];
         return formatParameterizedMessage(value, params);
     }
 
@@ -189,15 +192,15 @@ export function autoCorrect(message: string, params: string[] = []): string {
         // Skip keys that are unlikely to be in the middle of text (optimization)
         if (!key.includes(".") && !key.startsWith("%")) continue;
 
-        correctedMessage = correctedMessage.replace(
-            new RegExp(key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"), // Escape special regex chars
-            (match) => formatParameterizedMessage(value, params)
-        );
+        const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); // Escape special regex chars
+        const pattern = new RegExp(`^${escapedKey}$|^%${escapedKey}$`, "g");
+
+        if (pattern.test(correctedMessage)) {
+            return formatParameterizedMessage(value, params);
+        }
     }
 
-    // Handle special Minecraft formatting codes (§)
-    correctedMessage = correctedMessage.replace(/§[0-9a-fklmnor]/g, "");
-
+    logger.info(`<text_corrections::autoCorrect> Corrected Message: ${correctedMessage.trim()}`);
     return correctedMessage;
 }
 
@@ -209,25 +212,47 @@ export function autoCorrect(message: string, params: string[] = []): string {
  * @returns Processed message with TTX decoded and text corrected
  */
 export function processMinecraftMessage(message: string, params: string[] = []): string {
+    logger.info(`<text_corrections::processMinecraftMessage> Message: ${message} Params: ${params}`);
+
+    let processedMessage = message;
+
+    // Check if message contains TTX encoding and decode if necessary
+    if (hasTTXEncoding(processedMessage)) {
+        processedMessage = decodeTTX(processedMessage);
+    }
+
     try {
-        // Replace %s placeholders with actual values
-        let processedMessage = message;
-        params.forEach((param, index) => {
-            processedMessage = processedMessage.replace(`%${index + 1}`, param);
-        });
+        // First try to auto-correct using CSZETranslations
+        processedMessage = autoCorrect(processedMessage, params);
 
-        // Handle special cases
-        processedMessage = processedMessage
-            .replace(/%entity/g, "A tamed Animal")
-            .replace(/%d/g, "0")
-            .replace(/%s/g, "");
+        // If no translation was found, fallback to basic parameter replacement
+        // Note: checking against decoded original message to see if autoCorrect changed anything
+        // But we need to be careful with the comparison logic.
+        // In JS: if (processedMessage === decodeTTX(message))
+        // If autoCorrect returned the same message (stripped of colors), we do fallback.
 
-        // Clean up any remaining placeholders
-        processedMessage = processedMessage.replace(/%[a-zA-Z0-9]+/g, "");
+        // The JS logic simplifies this comparison by decoding again, but we can reuse if we want.
+        // Let's stick to the JS logic for fidelity.
 
+        if (processedMessage === decodeTTX(message)) {
+            params.forEach((param, index) => {
+                processedMessage = processedMessage.replace(`%${index + 1}`, param);
+            });
+
+            // Handle special cases
+            processedMessage = processedMessage
+                .replace(/%entity/g, "A tamed Animal")
+                .replace(/%d/g, "0")
+                .replace(/%s/g, "");
+
+            // Clean up any remaining placeholders
+            processedMessage = processedMessage.replace(/%[a-zA-Z0-9]+/g, "");
+        }
+
+        logger.info(`<text_corrections::processMinecraftMessage> Processed Message: ${processedMessage.trim()}`);
         return processedMessage.trim();
-    } catch (error) {
-        logger.error(`Error processing Minecraft message: ${error.message}`);
+    } catch (error: any) {
+        logger.error(`<text_corrections::processMinecraftMessage> Error processing Minecraft message: ${error.message}`);
         return message; // Return original message if processing fails
     }
 }
