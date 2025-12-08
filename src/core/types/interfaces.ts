@@ -115,7 +115,7 @@ export interface ICSZETranslations {
 }
 
 // ============= Command Domain =============
-export interface ParsedCommand {
+export interface IParsedCommand {
     command: string;
     requester: string;
     args: string[];

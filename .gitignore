@@ -12,3 +12,14 @@ dist/
 .vs/
 local.env
 .env
+
+PhoenixDec25_noauthtokens/
+
+.vs/
+.vscode/
+errors_utf8.txt
+errors.txt
+
+build_files.txt
+legacy_files.txt
+phx.files.json

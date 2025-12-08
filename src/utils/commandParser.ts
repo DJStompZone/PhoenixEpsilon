@@ -1,9 +1,9 @@
 import { loadConfig } from "../core/config/configLoader.js";
-import { IMessagePacket, ParsedCommand } from "../core/types/interfaces.js";
+import { IMessagePacket, IParsedCommand } from "../core/types/interfaces.js";
 
 const config = loadConfig();
 
-export function parseJsonWhisperCommand(packet: IMessagePacket): ParsedCommand {
+export function parseJsonWhisperCommand(packet: IMessagePacket): IParsedCommand {
     const obj = JSON.parse(packet.message);
     const inputString = obj.rawtext[0].text;
 
@@ -28,7 +28,7 @@ export function parseJsonWhisperCommand(packet: IMessagePacket): ParsedCommand {
     return { command, requester, args };
 }
 
-export function parseChatCommand(packet: IMessagePacket): ParsedCommand {
+export function parseChatCommand(packet: IMessagePacket): IParsedCommand {
     const obj = JSON.parse(packet.message);
     const messageText = obj.rawtext[0].text;
     const parts = messageText.trim().split(" ");

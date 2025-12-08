@@ -49,7 +49,7 @@ export function addPlayerListener(bot: BedrockClient, channelId: TextBasedChanne
 
 function sendToChannel(channelId: TextBasedChannel, content: string | MessagePayload | MessageCreateOptions, errorMessage: string) {
     if (typeof channelId === "object") {
-        channelId.send(content);
+        (channelId as any).send(content);
     } else {
         console.log(errorMessage);
     }

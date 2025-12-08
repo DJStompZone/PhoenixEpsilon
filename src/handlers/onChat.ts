@@ -16,7 +16,7 @@ const discordMemberService = new DiscordMemberService();
 const minecraftCommandService = new MinecraftCommandService();
 
 export function setupVoiceChatListener(bot: BedrockClient, targetGuild: Guild) {
-    bot.on("text", (packet) => handleTextPacket(packet, bot, targetGuild));
+    bot.on("text", (packet: any) => handleTextPacket(packet, bot, targetGuild));
 }
 
 async function handleTextPacket(packet: IMessagePacket, bot: BedrockClient, guild: Guild) {
@@ -25,8 +25,9 @@ async function handleTextPacket(packet: IMessagePacket, bot: BedrockClient, guil
 
     try {
         await messageHandler(packet, bot, guild);
-    } catch (error) {
+    } catch (error: any) {
         logger.error(`Error handling ${packet.type} message: ${error.message}`);
+        logger.error(`${JSON.stringify(packet)}`);
     }
 }
 

@@ -19,6 +19,14 @@ async function main() {
             profilesFolder: "authentication_tokens",
         });
 
+        bot.on("disconnect", (reason) => {
+            console.dir(reason, { depth: 10 });
+        });
+
+        bot.on("kick", (packet) => {
+            console.dir(packet, { depth: 10 });
+        });
+
         // Initialize Discord client
         const discordClient = new DiscordClient({
             intents: ["GuildMessages", "MessageContent"],

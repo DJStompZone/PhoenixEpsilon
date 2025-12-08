@@ -1,6 +1,6 @@
 {
   "name": "phoenix-epsilon",
-  "version": "1.3.2",
+  "version": "1.3.3-beta.2",
   "productName": "PhoenixEpsilon",
   "description": "Two-way chat between Discord and Minecraft Bedrock",
   "type": "module",
@@ -9,11 +9,8 @@
     "@nestjs/cli": "^11.0.5",
     "@types/node": "22.10.1",
     "archiver": "^7.0.1",
-    "bedrock-protocol": "3.43.0",
     "cpy-cli": "^5.0.0",
     "discord-api-types": "0.37.110",
-    "discord.js": "14.15.3",
-    "minecraft-data": "3.84.1",
     "prettier": "3.4.2",
     "rimraf": "^3.0.2",
     "typescript": "5.7.2"
@@ -28,10 +25,10 @@
   "scripts": {
     "format": "npx prettier --write --ignore-path .prettierignore ./",
     "clean": "rimraf .build",
-    "prepare:dirs": "mkdir -p .build/bin",
-    "copy:bin": "cp -r bin/* .build/bin/ || true",
-    "copy:src-assets": "find src -name '*.json' -o -name '*.bat' | xargs -I{} cp {} .build/ || true",
-    "copy:root-files": "cp package.json local.env.example LICENSE README.md .build/ 2>/dev/null || true && cp .npmrc .build/ 2>/dev/null || true",
+    "prepare:dirs": "mkdir .build\\bin || exit 0",
+    "copy:bin": "cpy bin/**/* .build/bin/",
+    "copy:src-assets": "cpy \"src/**/*.{json,bat,sh}\" .build/ --flat=false",
+    "copy:root-files": "cpy package.json local.env.example LICENSE README.md .build/ && cpy .npmrc .build/ || exit 0",
     "build": "npm run clean && tsc -p tsconfig.json && npm run prepare:dirs && npm run copy:bin && npm run copy:src-assets && npm run copy:root-files && node modify-package.js",
     "bundle": "npm run build && node bundle.js",
     "release:patch": "npm version patch && npm run bundle",
@@ -40,6 +37,9 @@
     "publish": "npm run bundle && gh release create v$npm_package_version --title \"PhoenixEpsilon v$npm_package_version\" --generate-notes ./dist/phoenixepsilon-v$npm_package_version.zip"
   },
   "dependencies": {
-    "dotenv": "^16.4.7"
+    "dotenv": "^16.4.7",
+    "bedrock-protocol": "^3.51.0",
+    "discord.js": "^14.19.3",
+    "minecraft-data": "^3.101.0"
   }
 }

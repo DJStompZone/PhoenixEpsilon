@@ -64,7 +64,7 @@ export class AntiCheatService {
     private sendMessage(channel: TextBasedChannel, message: { rawMessage: string; correctedText: string; source: AntiCheatSource }): void {
         try {
             const embed = this.createEmbed(message.correctedText, message.source);
-            channel.send({ embeds: [embed] }).catch((error) => {
+            (channel as any).send({ embeds: [embed] }).catch((error: any) => {
                 logger.error(`Failed to send anti-cheat message: ${error.message}`);
             });
         } catch (error) {

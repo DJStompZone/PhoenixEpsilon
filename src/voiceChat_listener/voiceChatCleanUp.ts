@@ -1,4 +1,5 @@
 import { ChannelType, Guild, Channel } from "discord.js";
+
 //Based on the state loop through the channels and delete empty ones when no longer active
 export function checkAndDeleteEmptyChannels(guild: Guild) {
     guild.channels.cache.forEach((channel: Channel) => {

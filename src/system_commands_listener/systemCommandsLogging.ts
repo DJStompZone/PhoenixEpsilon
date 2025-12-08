@@ -131,13 +131,13 @@ function handleTextEvent(packet: IWhisperPacket | IChatPacket | IJsonPacket, sys
             const msgEmbed = new EmbedBuilder().setColor(config.setColor).setTitle(config.setTitle).setDescription(message).setAuthor({ name: "‎", iconURL: config.logoURL });
 
             if (typeof systemCommandsChannelId === "object") {
-                systemCommandsChannelId.send({ embeds: [msgEmbed] });
+                (systemCommandsChannelId as any).send({ embeds: [msgEmbed] });
             } else {
                 console.log("I could not find the systemCommands channel in Discord. 1");
             }
         } else {
             if (typeof systemCommandsChannelId === "object") {
-                systemCommandsChannelId.send(message);
+                (systemCommandsChannelId as any).send(message);
             } else {
                 console.log("I could not find the systemCommands channel in Discord. 2");
             }

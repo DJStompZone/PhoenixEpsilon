@@ -190,7 +190,7 @@ function sendLongMessage(content: string, channelId: TextBasedChannel): void {
 
 function sendToChannel(channelId: TextBasedChannel, content: string | MessagePayload | MessageCreateOptions, errorMessage: string): void {
     if (typeof channelId === "object") {
-        channelId.send(content).catch((error) => {
+        (channelId as any).send(content).catch((error: any) => {
             console.error(`Error sending message: ${error.message}`);
         });
     } else {
