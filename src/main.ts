@@ -9,11 +9,25 @@ import { setupVoiceChatListener } from "./handlers/onChat.js";
 import { setupAntiCheatListener } from "./anticheat_listener/anticheat_logs.js";
 import { loadWhitelist } from "./utils/whitelist_manager.js";
 import { programName, programVersion } from "./utils/metadata.js";
+import { Client as DiscordClient } from "discord.js";
+import { Client as BedrockClient } from "bedrock-protocol";
+
+export interface AppContext {
+    config: ReturnType<typeof validateConfig>;
+    whitelistData: ReturnType<typeof loadWhitelist>;
+    discordClient: DiscordClient;
+    channels: { mainChannel: any; anticheatChannel: any; systemCommandsChannel: any };
+    bot: BedrockClient;
+}
 
 /**
- * Main application entry point
+ * Build and fully initialize the app, returning all core objects.
+ *
+ * This is what you import from a REPL or tests.
+ *
+ * @returns {Promise<AppContext>}
  */
-async function main() {
+export async function createApp(): Promise<AppContext> {
     console.log(`${programName} v${programVersion}`);
 
     // Load and validate configuration
@@ -58,10 +72,31 @@ async function main() {
     if (guild) {
         setupVoiceChatListener(bot, guild);
     }
+
+    return {
+        config,
+        whitelistData,
+        discordClient,
+        channels,
+        bot,
+    };
 }
 
-// Run the application
-main().catch((error) => {
-    console.error("Fatal error:", error);
-    process.exit(1);
-});
+/**
+ * CLI entry point.
+ *
+ * @returns {Promise<void>}
+ */
+export async function main() {
+    try {
+        await createApp();
+    } catch (error) {
+        console.error("Fatal error:", error);
+        process.exitCode = 1;
+    }
+}
+
+// Auto-run only when invoked directly
+if (import.meta.url === `file://${process.argv[1]}`) {
+    main();
+}
