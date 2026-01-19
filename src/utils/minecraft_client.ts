@@ -73,11 +73,20 @@ export function setupClientEventHandlers(bot: BedrockClient, channelId: TextBase
         console.log("The client is ready to receive game packets.");
     });
 
-    bot.on("close", () => {
-        console.log("The server has closed the connection.");
+    bot.on("close", (reason?: string) => {
+        const profile = (bot as { profile?: { uuid?: string; name?: string } }).profile;
+        const profileInfo = profile ? `profileName=${profile.name ?? "unknown"}, profileUuid=${profile.uuid ?? "unknown"}` : "profile=unavailable";
+        const reasonInfo = reason ? ` reason=${reason}` : "";
+        console.log(`The server has closed the connection.${reasonInfo} (${profileInfo})`);
         if (anticheatChannelId) {
             handleDisconnection(anticheatChannelId, programName);
         }
+    });
+
+    bot.on("disconnect", (...args: unknown[]) => {
+        const profile = (bot as { profile?: { uuid?: string; name?: string } }).profile;
+        const profileInfo = profile ? `profileName=${profile.name ?? "unknown"}, profileUuid=${profile.uuid ?? "unknown"}` : "profile=unavailable";
+        console.log("Received disconnect event from server.", { args, profile: profileInfo });
     });
 
     // Handle text messages from Minecraft
