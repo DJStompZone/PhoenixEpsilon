@@ -36,6 +36,20 @@ export function handleCommand(message: IDiscordMessage, isAdmin: boolean, isAnti
     console.log(`Command received: ${command} From: ${message.author.id}`);
 }
 
+function getCommandOrigin(bot: BedrockClient): IMinecraftCommandRequest["origin"] {
+    const profile = (bot as { profile?: { uuid?: string } }).profile;
+    const uuid = profile?.uuid ?? "";
+    if (!uuid) {
+        console.warn("Minecraft command origin UUID unavailable; command may be rejected by the server.");
+    }
+
+    return {
+        type: "player",
+        uuid,
+        request_id: "",
+    };
+}
+
 /**
  * Handles chat messages sent from Discord to Minecraft
  * @param message Discord message to send to Minecraft
@@ -46,17 +60,20 @@ export function handleChatMessage(message: IDiscordMessage & { author: { usernam
     const isBadActor: boolean = idList.includes(message.author.id);
     const cmd: string = isBadActor ? `/say §8[§9Discord§8] §4${message.author.username} (Known Hacker/Troll) : §f${message.content}` : `/say §8[§9Discord§8] §7${message.author.username}: §f${message.content}`;
 
-    console.log(`Sending command to Minecraft server: ${cmd}`);
-    bot.queue("command_request", {
-        command: cmd,
-        origin: {
-            type: "player",
-            uuid: "",
-            request_id: "",
-        },
-        internal: false,
-        version: 52,
-    } as IMinecraftCommandRequest);
+    const origin = getCommandOrigin(bot);
+    console.log(
+        `Sending command to Minecraft server: ${cmd} (authorId=${message.author.id}, author=${message.author.username}, length=${message.content.length}, originUuid=${origin.uuid || "missing"})`,
+    );
+    try {
+        bot.queue("command_request", {
+            command: cmd,
+            origin,
+            internal: false,
+            version: 52,
+        } as IMinecraftCommandRequest);
+    } catch (error) {
+        console.error(`Failed to send Discord chat to Minecraft: ${error.message}`, error);
+    }
 
     if (isBadActor && config.logBadActors && anticheatChannelId) {
         const msgEmbed: EmbedBuilder = new EmbedBuilder()
